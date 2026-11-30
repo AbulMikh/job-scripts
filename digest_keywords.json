@@ -1,0 +1,27 @@
+{
+  "_comment": "Темы дайджеста «ИИ в операциях». Приоритет — приёмы для своей работы: харнесс на Claude Code, рутины, скиллы, общая память команды, агенты во внутренних процессах. Ключи — регулярные выражения (без учёта регистра), значения — вес. core: прямо про харнесс; ops: ИИ в процессах и командах; practice: признаки практического материала; negative: шум.",
+  "core": {
+    "claude code": 4, "claude\\.md": 4, "agents?\\.md": 3, "\\bskills?\\b": 3, "скилл|навык": 3, "subagents?|субагент": 3,
+    "\\bhooks?\\b": 2, "\\bmcp\\b": 2, "harness|харнесс|обвязк": 4, "context engineering|контекст[а-я]* инженер|контекст агент": 3,
+    "progressive disclosure": 3, "agent memory|memory for agents|памят[ьи] агент|общ[а-я]+ памят": 3, "plugins?\\b": 1,
+    "scheduled (tasks?|agents?)|routines?|cron|рутин": 3, "background agents?|long-running agents?|фонов[а-я]+ агент": 3,
+    "codex|cursor|agent sdk|managed agents": 1, "slash commands?": 2, "sandbox": 1, "worktree": 1
+  },
+  "ops": {
+    "workflow|воркфлоу|рабоч[а-я]+ процесс": 2, "automat|автоматиз": 2, "operations|\\bops\\b|операцион": 2, "internal tools?|внутренн[а-я]+ инструмент": 2,
+    "knowledge (base|management)|баз[аы] знаний": 2, "onboarding|онбординг": 1, "team|команд": 1, "adoption|enablement|внедрен": 2,
+    "chief.of.staff|ассистент|assistant": 1, "spreadsheet|google sheets|таблиц": 1, "email|почт": 1, "non-?engineers?|non-?technical|не программист|для обычных людей": 2,
+    "process|процесс": 1, "evals?\\b|оценк[а-я]+ качеств": 2, "human.in.the.loop|review": 1, "agentic|агент": 2
+  },
+  "practice": {
+    "how (we|i)\\b|как (мы|я)\\b": 2, "lessons?|уроки|выводы": 2, "case study|кейс": 2, "postmortem|постмортем|разбор": 2,
+    "best practices|patterns?|паттерн|приём|рецепт": 2, "guide|гайд|руководств|tutorial": 1, "in production|в продакшен|в проде": 2,
+    "my setup|мой сетап|my workflow|tips|советы|лайфхак": 2, "what (worked|didn't)|что сработало|ошибк": 2
+  },
+  "negative": {
+    "raises?\\s+\\$|funding|series [a-d]|valuation|ipo\\b|инвестици|раунд|оценк[аи] компании": -4,
+    "lawsuit|court|суд\\b|regulation|election|выбор[ыа]": -3, "benchmark|leaderboard|бенчмарк": -1,
+    "gpu|nvidia|datacenter|дата-?центр": -2, "game|игр[аыу]": -2, "crypto|крипт": -3, "vacancy|вакансия|hiring|we're hiring": -3,
+    "webinar|вебинар|конференци|скидк|промокод|курс[ауе]? по": -2
+  }
+}

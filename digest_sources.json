@@ -1,0 +1,26 @@
+{
+  "_comment": "Источники дайджеста «ИИ в операциях». type: rss | html | hn | arxiv | tg | changelog. weight — множитель балла (0.5–2). filter=true — материал проходит, только если в нём есть темы из digest_keywords.json; filter=false — проходит всё свежее (кураторские блоги о практике). Хосты должны быть в окружении «Дайджест ИИ в операциях».",
+  "sources": [
+    {"id": "anthropic-eng", "name": "Anthropic Engineering", "type": "html", "url": "https://www.anthropic.com/engineering", "base": "https://www.anthropic.com", "link_re": "/research/(?!team/)[a-z0-9-]+", "max_links": 6, "weight": 2.0, "filter": false, "lang": "en"},
+    {"id": "claude-blog", "name": "Claude Blog (claude.com)", "type": "rss", "url": "https://claude.com/blog/rss.xml", "weight": 1.6, "filter": true, "lang": "en"},
+    {"id": "cc-changelog", "name": "Claude Code CHANGELOG", "type": "changelog", "url": "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md", "weight": 1.2, "filter": false, "lang": "en"},
+    {"id": "willison", "name": "Simon Willison", "type": "rss", "url": "https://simonwillison.net/atom/everything/", "weight": 1.5, "filter": true, "lang": "en"},
+    {"id": "humanlayer", "name": "HumanLayer blog", "type": "html", "url": "https://www.humanlayer.dev/blog", "base": "https://www.humanlayer.dev", "link_re": "/blog/(?!tags/)[a-z0-9-]+", "max_links": 5, "weight": 1.6, "filter": false, "lang": "en"},
+    {"id": "fsck", "name": "Jesse Vincent (Superpowers)", "type": "rss", "url": "https://blog.fsck.com/feed/feed.xml", "weight": 1.5, "filter": false, "lang": "en"},
+    {"id": "hamel", "name": "Hamel Husain", "type": "rss", "url": "https://hamel.dev/index.xml", "weight": 1.4, "filter": false, "lang": "en"},
+    {"id": "eugeneyan", "name": "Eugene Yan", "type": "rss", "url": "https://eugeneyan.com/rss/", "weight": 1.2, "filter": true, "lang": "en"},
+    {"id": "dbreunig", "name": "Drew Breunig", "type": "rss", "url": "https://www.dbreunig.com/feed.xml", "weight": 1.3, "filter": true, "lang": "en"},
+    {"id": "ghuntley", "name": "Geoffrey Huntley", "type": "rss", "url": "https://ghuntley.com/rss/", "weight": 1.2, "filter": true, "lang": "en"},
+    {"id": "addyo", "name": "Addy Osmani (Elevate)", "type": "rss", "url": "https://addyo.substack.com/feed", "weight": 1.3, "filter": true, "lang": "en"},
+    {"id": "fowler", "name": "martinfowler.com", "type": "rss", "url": "https://martinfowler.com/feed.atom", "weight": 1.3, "filter": true, "lang": "en"},
+    {"id": "mollick", "name": "Ethan Mollick (One Useful Thing)", "type": "rss", "url": "https://www.oneusefulthing.org/feed", "weight": 1.3, "filter": false, "lang": "en"},
+    {"id": "lenny", "name": "Lenny's Newsletter", "type": "rss", "url": "https://www.lennysnewsletter.com/feed", "weight": 1.0, "filter": true, "lang": "en"},
+    {"id": "hn", "name": "Hacker News", "type": "hn", "queries": ["claude code", "agent skills", "CLAUDE.md", "coding agents", "context engineering", "AI agents workflow", "MCP server", "AI adoption company"], "min_points": 60, "weight": 1.0, "filter": true, "lang": "en"},
+    {"id": "arxiv", "name": "arXiv", "type": "arxiv", "query": "(abs:\"coding agent\" OR abs:\"LLM agents\" OR abs:\"generative AI\") AND (abs:workplace OR abs:developers OR abs:\"field experiment\" OR abs:productivity OR abs:workflow)", "max": 40, "weight": 0.7, "filter": true, "lang": "en"},
+    {"id": "tg-llm_under_hood", "name": "TG: LLM под капотом (Ринат Абдуллин)", "type": "tg", "url": "https://t.me/s/llm_under_hood", "weight": 1.6, "filter": false, "lang": "ru"},
+    {"id": "tg-neuraldeep", "name": "TG: Валера Ковальский (neuraldeep)", "type": "tg", "url": "https://t.me/s/neuraldeep", "weight": 1.0, "filter": true, "lang": "ru"},
+    {"id": "tg-countwithsasha", "name": "TG: Поляков считает", "type": "tg", "url": "https://t.me/s/countwithsasha", "weight": 1.0, "filter": true, "lang": "ru"},
+    {"id": "tg-aioftheday", "name": "TG: AI Central Александра Горного", "type": "tg", "url": "https://t.me/s/aioftheday", "weight": 0.8, "filter": true, "lang": "ru"},
+    {"id": "habr-ai", "name": "Habr: Искусственный интеллект", "type": "rss", "url": "https://habr.com/ru/rss/hubs/artificial_intelligence/articles/?fl=ru", "weight": 0.9, "filter": true, "lang": "ru"}
+  ]
+}
