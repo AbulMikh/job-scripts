@@ -18,6 +18,7 @@ from collections import Counter, OrderedDict
 
 from jobcommon import (age_days, fetch, fetch_json, load_history, load_json, norm_title,
                        parse_date, save_json, seen, snippets, strip_html)
+from jobscore import fetch_all, score
 
 # ---------- источники ----------
 # group: tech | ai | mistral | eleven | fr | ngo
@@ -121,6 +122,11 @@ def classify(loc, remote_flag=None, workplace=""):
         return "hybrid"
     return "office"
 
+
+# Группа для углублённой проверки по дням (все источники всё равно проверяются ежедневно)
+FOCUS = {1: {"tech", "eleven"}, 2: {"ai"}, 3: {"fr"}, 4: {"ngo"}, 5: {"fr"}}
+FOCUS_NAME = {1: "технологические компании и ElevenLabs", 2: "AI-данные", 3: "франкоязычные (Франция)",
+              4: "цифровые НКО", 5: "франкоязычные (Швейцария, Бельгия)"}
 
 HARD_EXCLUDE = re.compile(r"intern\b|internship|junior|\bjr\b|graduate|revenue|revops|\bsales\b|marketing|"
                           r"recruit|account executive|legal|counsel|tester|engineer\b|developer|scientist")
@@ -304,11 +310,16 @@ def collect(args):
         c["new"] = len(uniq)
         cands.extend(uniq.values())
         coverage.append((company, kind, code, c))
+    texts = {}
+    if args.auto:
+        for r, t in zip(cands, fetch_all(cands, get_text)):
+            texts[r["key"]] = t
+            r["score"], r["why"] = score(r["title"], t, skip_penalties=("нужен французский выше B1",) if r["group"] in ("fr", "mistral") else ())
     save_json("tech_candidates.json", cands)
 
     print(f"История загружена: {'да' if have_hist else 'НЕТ — возможны повторы'}; кандидатов: {len(cands)}")
     order = {"remote-EU": 0, "remote-?": 1, "hybrid": 2, "office": 3, "remote-other": 4, "reloc": 5}
-    cands.sort(key=lambda r: (order.get(r["fmt"], 9), r["senior"], r["company"], r.get("age") or 0))
+    cands.sort(key=lambda r: (order.get(r["fmt"], 9), -r.get("score", 0), r["senior"], r["company"], r.get("age") or 0))
     main = [r for r in cands if r["fmt"] not in ("remote-other", "reloc")]
     reloc = [r for r in cands if r["fmt"] == "reloc"]
     other = [r for r in cands if r["fmt"] == "remote-other"]
@@ -316,67 +327,93 @@ def collect(args):
 
     def line(r):
         return (f"{r['key']} | {r['company']} | {r['title'][:80]} | {r['fmt']} | {(r['loc'] or '')[:70]} | "
-                f"{r['pub']}{' | ⬆' if r['senior'] else ''}")
-    print("\nКАНДИДАТЫ (ключ | компания | название | формат | локация | опубл. | ⬆=senior)")
+                f"{r['pub']}{' | ⬆' if r['senior'] else ''}" + (f" | {r['score']}" if "score" in r else ""))
+    print("\nКАНДИДАТЫ (ключ | компания | название | формат | локация | опубл. | ⬆=senior | балл по профилю)")
     for r in main:
         print(line(r))
+    def block(rows):  # с оценкой вакансии с отрицательным баллом не печатаем, только считаем
+        shown = [r for r in rows if r.get("score", 1) >= 0]
+        for r in shown:
+            print(line(r))
+        if len(shown) < len(rows):
+            print(f"(скрыто с отрицательным баллом: {len(rows) - len(shown)})")
     if args.reloc:
         print(f"\nОФИС/ГИБРИД В ЕВРОПЕ, СЕВЕРНОЙ АМЕРИКЕ, ЯПОНИИ — кандидаты на релокацию, проверь поддержку переезда ({len(reloc)}):")
-        for r in reloc:
-            print(line(r))
+        block(reloc)
     print(f"\nУДАЛЁННО ТОЛЬКО В ДРУГИХ СТРАНАХ — сильные совпадения по роли ({len(core_other)} из {len(other)}):")
-    for r in core_other:
-        print(line(r))
+    block(core_other)
     print("\nОХВАТ (источник: HTTP | всего карточек → по роли → без директоров → без офиса/старых/показанных = новые)")
     for company, kind, code, c in coverage:
         print(f"{company} [{kind}]: {code} | {c['total']} → {c['role']} → {c['role'] - c['too_high']} | "
               f"офис {c['office']}, старые {c['old']}, показанные {c['seen']} → новые {c['new']}")
     rest = NOT_IN_SCRIPT["daily"] + NOT_IN_SCRIPT.get(args.weekday, [])
     print("\nНЕ ПОКРЫТО СКРИПТОМ (проверь вручную): " + "; ".join(rest))
+    if args.auto:
+        pool = main + reloc + core_other
+        top = [r for r in sorted(pool, key=lambda r: -r["score"]) if r["score"] > 0][:args.auto]
+        focus = FOCUS.get(args.weekday, set())
+        deep = [r for r in sorted(pool, key=lambda r: -r["score"])
+                if r["group"] in focus and r not in top and r["score"] > 0][:args.deep]
+        print(f"\nПОДРОБНО: {len(top)} лучших по баллу" + (f" + {len(deep)} из группы дня «{FOCUS_NAME[args.weekday]}»" if focus else "")
+              + ". Остальные ключи при необходимости — через describe.")
+        for r in top + deep:
+            print_details(r, texts.get(r["key"], ""))
+
+
+DETAIL_PATS = [r"remote[^.\n]{0,80}", r"(based in|located in|reside|residing|work from|hiring in)[^.\n]{0,80}",
+               r"(countries|eligib|authori[sz]ation|visa|sponsor|relocat|right to work|time ?zone|\bcet\b|\best\b|\bpst\b)[^.\n]{0,60}",
+               r"\d+\+? ?(years|yrs)", r"(french|arabic|russian|german|spanish|fluent|native speaker)[^.\n]{0,40}",
+               r"(contractor|full[- ]time|part[- ]time|\beor\b|freelance|fixed[- ]term)[^.\n]{0,40}",
+               r"(requirements|qualifications|what you.ll bring|you have|you bring)[^\n]{0,160}",
+               r"(you will|you.ll|responsibilit|what you.ll do)[^\n]{0,160}"]
+_ASHBY_CACHE = {}
+
+
+def get_text(r):
+    """Полный текст описания вакансии (для оценки и выдержек). Для SmartRecruiters уточняет ссылку."""
+    key = r["key"]
+    kind, slug = key.split(":")[0], key.split(":")[1]
+    if kind == "gh":
+        _, d = fetch_json(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs/{r['id']}?content=true")
+        return strip_html((d or {}).get("content", ""))
+    if kind == "ashby":
+        if slug not in _ASHBY_CACHE:
+            _, d = fetch_json(f"https://api.ashbyhq.com/posting-api/job-board/{slug}")
+            _ASHBY_CACHE[slug] = {j.get("id"): j for j in (d or {}).get("jobs", [])}
+        j = _ASHBY_CACHE[slug].get(r["id"]) or {}
+        return j.get("descriptionPlain") or strip_html(j.get("descriptionHtml", ""))
+    if kind == "sr":
+        _, d = fetch_json(f"https://api.smartrecruiters.com/v1/companies/{slug}/postings/{r['id']}")
+        secs = ((d or {}).get("jobAd") or {}).get("sections") or {}
+        r["url"] = (d or {}).get("postingUrl") or r["url"]
+        return strip_html(" ".join((v or {}).get("text", "") for v in secs.values() if isinstance(v, dict)))
+    if kind == "lever":
+        _, d = fetch_json(f"https://api.lever.co/v0/postings/{slug}/{r['id']}")
+        return strip_html((d or {}).get("descriptionPlain", "") + " " + " ".join(
+            strip_html(x.get("content", "")) for x in (d or {}).get("lists", [])))
+    _, page = fetch(r["url"])
+    return strip_html(page)
+
+
+def print_details(r, text, width=220, limit=5):
+    sc = f" | балл {r['score']}: {', '.join(r['why'][:6])}" if "score" in r else ""
+    print(f"\n### {r['key']} | {r['company']} | {r['title']}\nURL: {r['url']}\nЛокация: {r['loc'][:200]} | "
+          f"формат: {r.get('fmt')} | опубл.: {r.get('pub')} | {r.get('employment', '')}{sc}")
+    if not text:
+        print("Описание не получено — открой ссылку через WebFetch.")
+        return
+    for s_ in snippets(text, DETAIL_PATS, width=width, limit=limit):
+        print("- " + s_)
 
 
 def describe(args):
     cands = {r["key"]: r for r in load_json("tech_candidates.json")}
-    pats = [r"remote[^.\n]{0,80}", r"(based in|located in|reside|residing|work from|hiring in)[^.\n]{0,80}",
-            r"(countries|eligib|authori[sz]ation|visa|sponsor|relocat|right to work|time ?zone|\bcet\b|\best\b|\bpst\b)[^.\n]{0,60}",
-            r"\d+\+? ?(years|yrs)", r"(french|arabic|russian|german|spanish|fluent|native speaker)[^.\n]{0,40}",
-            r"(contractor|full[- ]time|part[- ]time|\beor\b|freelance|fixed[- ]term)[^.\n]{0,40}",
-            r"(requirements|qualifications|what you.ll bring|you have|you bring)[^\n]{0,160}",
-            r"(you will|you.ll|responsibilit|what you.ll do)[^\n]{0,160}"]
     for key in args.keys:
         r = cands.get(key)
         if not r:
             print(f"\n### {key}: не найден в tech_candidates.json")
             continue
-        text = ""
-        kind = key.split(":")[0]
-        if kind == "gh":
-            _, d = fetch_json(f"https://boards-api.greenhouse.io/v1/boards/{key.split(':')[1]}/jobs/{r['id']}?content=true")
-            text = strip_html((d or {}).get("content", ""))
-        elif kind == "ashby":
-            _, d = fetch_json(f"https://api.ashbyhq.com/posting-api/job-board/{key.split(':')[1]}")
-            for j in (d or {}).get("jobs", []):
-                if j.get("id") == r["id"]:
-                    text = j.get("descriptionPlain") or strip_html(j.get("descriptionHtml", ""))
-        elif kind == "sr":
-            _, d = fetch_json(f"https://api.smartrecruiters.com/v1/companies/{key.split(':')[1]}/postings/{r['id']}")
-            secs = ((d or {}).get("jobAd") or {}).get("sections") or {}
-            text = strip_html(" ".join((v or {}).get("text", "") for v in secs.values() if isinstance(v, dict)))
-            r["url"] = (d or {}).get("postingUrl") or r["url"]
-        elif kind == "lever":
-            _, d = fetch_json(f"https://api.lever.co/v0/postings/{key.split(':')[1]}/{r['id']}")
-            text = strip_html((d or {}).get("descriptionPlain", "") + " " + " ".join(
-                strip_html(x.get("content", "")) for x in (d or {}).get("lists", [])))
-        else:
-            _, page = fetch(r["url"])
-            text = strip_html(page)
-        print(f"\n### {key} | {r['company']} | {r['title']}\nURL: {r['url']}\nЛокация: {r['loc'][:200]} | "
-              f"формат: {r.get('fmt')} | опубл.: {r.get('pub')} | {r.get('employment', '')}")
-        if not text:
-            print("Описание не получено — открой ссылку через WebFetch.")
-            continue
-        for s in snippets(text, pats, width=args.width, limit=args.limit):
-            print("- " + s)
+        print_details(r, get_text(r), args.width, args.limit)
 
 
 def main():
@@ -387,6 +424,8 @@ def main():
     c.add_argument("--weekday", type=int, default=0, help="день недели по Подгорице, 1=пн … 5=пт")
     c.add_argument("--max-age", type=int, default=45, help="отбросить вакансии старше N дней")
     c.add_argument("--reloc", action="store_true", help="оставлять офис/гибрид в Европе, Сев. Америке и Японии для сильных совпадений (релокация)")
+    c.add_argument("--auto", type=int, default=0, help="оценить кандидатов по профилю и сразу показать выдержки N лучших")
+    c.add_argument("--deep", type=int, default=6, help="с --auto: сколько ещё вакансий группы дня показать подробно")
     c.set_defaults(func=collect)
     d = sub.add_parser("describe")
     d.add_argument("keys", nargs="+")

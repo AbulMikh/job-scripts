@@ -22,12 +22,15 @@ from datetime import datetime, timedelta, timezone
 
 from jobcommon import (fetch, load_history, load_json, norm_title, redirect_target, save_json, seen,
                        snippets, strip_html)
+from jobscore import fetch_all, score
 
 ORGS = [  # код UNjobnet, подпись
     ("UN", "Секретариат ООН"), ("OCHA", "OCHA"), ("UNODC", "UNODC"), ("UNOCT", "UNOCT"),
     ("UNOPS", "UNOPS"), ("UNICEF", "ЮНИСЕФ"), ("UNHCR", "UNHCR"), ("IOM", "IOM"), ("OSCE", "ОБСЕ"),
     ("UNV", "UNV"),
 ]
+# Организации для углублённой проверки по дням (все организации всё равно обходятся ежедневно)
+FOCUS = {1: {"UN", "OCHA"}, 2: {"UNICEF", "UNHCR"}, 3: {"IOM", "UNOPS"}, 4: {"UNODC", "UNOCT", "OSCE"}, 5: {"UNV"}}
 EXTRA_ORGS = [("ICRC", "МККК"), ("IFRC", "IFRC"), ("NRC", "NRC")]
 
 ROLE = re.compile(
@@ -161,11 +164,20 @@ def collect(args):
                 cands[k] = card
                 c["new"] += 1
         coverage.append((label, code, status, fetched, total, c))
-    lst = sorted(cands.values(), key=lambda x: (not x["theme"], x["closes_in"] if x["closes_in"] is not None else 99))
+    lst = list(cands.values())
+    pagetext = {}
+    if args.auto:
+        for x, hb in zip(lst, fetch_all(lst, get_page)):
+            pagetext[x["key"]] = hb or ("", "")
+            x["score"], x["why"] = score(x["title"], " ".join(pagetext[x["key"]]))
+            if re.search(r"p-?4|iica-?3", (x["grade"] or "").lower()) and x["score"] < 18:  # цель — middle
+                x["score"] -= 3
+                x["why"].append("−P-4/IICA-3 без особо сильного совпадения")
+    lst.sort(key=lambda x: (-x.get("score", 0), not x["theme"], x["closes_in"] if x["closes_in"] is not None else 99))
     save_json("un_candidates.json", lst)
 
     print(f"История загружена: {'да' if have_hist else 'НЕТ — возможны повторы'}; кандидатов: {len(lst)}")
-    print("\nКАНДИДАТЫ (ключ | организация | название | уровень | опубл. | дедлайн | тема)")
+    print("\nКАНДИДАТЫ (ключ | организация | название | уровень | опубл. | дедлайн | тема | балл по профилю)")
     for x in lst:
         flags = []
         if x["in24"]:
@@ -173,7 +185,8 @@ def collect(args):
         if x["secondment"]:
             flags.append("secondment")
         print(f"{x['key']} | {x['org']} | {x['title'][:95]} | {x['grade'] or '?'} | {x['posted'] or '?'} | "
-              f"{x['closes'] or '?'} ({x['closes_in']} дн.) | {x['theme']}{' | ' + ', '.join(flags) if flags else ''}")
+              f"{x['closes'] or '?'} ({x['closes_in']} дн.) | {x['theme']}{' | ' + ', '.join(flags) if flags else ''}"
+              + (f" | {x['score']}" if "score" in x else ""))
     print("\nОХВАТ (организация: HTTP | страниц | карточек из заявленных → в окнах → отсеяно по уровню/языку/роли/показанным → новые)")
     for label, code, status, pages, total, c in coverage:
         full = "полностью" if total is not None and c["total"] >= total else "ЧАСТИЧНО"
@@ -181,39 +194,60 @@ def collect(args):
               f"уровень {c['level']}, язык {c['lang']}, роль {c['role']}, показанные {c['seen']} → новые {c['new']}")
     print("\nНЕ ПОКРЫТО СКРИПТОМ: гуманитарный digital (HDX, NetHope, iMMAP, REACH, ACAPS, MapAction, Ushahidi), "
           "НКО из списка дополнительных источников — только целевые запросы при наличии времени.")
+    if args.auto:
+        top = [x for x in lst if x["score"] > 0][:args.auto]
+        focus = FOCUS.get(args.weekday, set())
+        deep = [x for x in lst if x["code"] in focus and x not in top and x["score"] > 0][:args.deep]
+        print(f"\nПОДРОБНО: {len(top)} лучших по баллу" + (f" + {len(deep)} из организаций дня ({', '.join(sorted(focus))})" if focus else "")
+              + ". Остальные ключи при необходимости — через describe.")
+        for x in top + deep:
+            print_details(x, *pagetext[x["key"]])
+
+
+DETAIL_PATS = [r"\d+\s*(\+\s*)?(years|yrs)", r"(master|bachelor|advanced university degree|first.level)[^.\n]{0,80}",
+               r"(french|arabic|spanish|russian|fluency|fluent|working knowledge)[^.\n]{0,60}",
+               r"(home.based|remote|telecommut|on.site|duty station)[^.\n]{0,80}",
+               r"(nationals? of|citizens? of|nationality|right to work|locally recruited|local recruitment)[^.\n]{0,60}",
+               r"(family duty station|non.family|hardship|classification)[^.\n]{0,40}",
+               r"(experience in the un|un system experience|humanitarian experience|field experience)[^.\n]{0,60}"]
+
+
+def get_page(x):
+    """Шапка и текст объявления с UNjobnet."""
+    status, page = fetch(x["url"])
+    text = strip_html(page)
+    head = ""
+    i = text.find("Skip to Job Description")
+    j = text.find("Job Description", i + 30)
+    if i >= 0 and j > i:
+        head = " ".join(text[i + 23:j].split())
+    head = re.sub(r"\{\{.*?\}\}|Apply Now|Employers can close earlier\.|Click any item for more detail\.", "", head)
+    body = text[j:] if j > 0 else text
+    for stop in ("Similar jobs", "Related jobs", "More jobs", "Find Jobs All UN"):
+        k = body.find(stop, 500)
+        if k > 0:
+            body = body[:k]
+    return head, body
+
+
+def print_details(x, head, body, width=200, limit=6):
+    official = redirect_target(f"https://www.unjobnet.org/apply/{x['id']}")
+    sc = f" | балл {x['score']}: {', '.join(x['why'][:6])}" if "score" in x else ""
+    print(f"\n### {x['key']} | {x['org']} | {x['title']}{sc}\nUNjobnet: {x['url']}\nОфициальная: {official or 'не определена'}")
+    print("Шапка: " + head[:450])
+    for s_ in snippets(body, DETAIL_PATS, width=width, limit=limit):
+        print("- " + s_)
 
 
 def describe(args):
     cands = {x["key"]: x for x in load_json("un_candidates.json")}
-    pats = [r"\d+\s*(\+\s*)?(years|yrs)", r"(master|bachelor|advanced university degree|first.level)[^.\n]{0,80}",
-            r"(french|arabic|spanish|russian|fluency|fluent|working knowledge)[^.\n]{0,60}",
-            r"(home.based|remote|telecommut|on.site|duty station)[^.\n]{0,80}",
-            r"(nationals? of|citizens? of|nationality|right to work|locally recruited|local recruitment)[^.\n]{0,60}",
-            r"(family duty station|non.family|hardship|classification)[^.\n]{0,40}",
-            r"(experience in the un|un system experience|humanitarian experience|field experience)[^.\n]{0,60}"]
     for key in args.keys:
         x = cands.get(key)
         if not x:
             print(f"\n### {key}: не найден в un_candidates.json")
             continue
-        status, page = fetch(x["url"])
-        text = strip_html(page)
-        head = ""
-        i = text.find("Skip to Job Description")
-        j = text.find("Job Description", i + 30)
-        if i >= 0 and j > i:
-            head = " ".join(text[i + 23:j].split())
-        head = re.sub(r"\{\{.*?\}\}|Apply Now|Employers can close earlier\.|Click any item for more detail\.", "", head)
-        official = redirect_target(f"https://www.unjobnet.org/apply/{x['id']}")
-        body = text[j:] if j > 0 else text
-        for stop in ("Similar jobs", "Related jobs", "More jobs", "Find Jobs All UN"):
-            k = body.find(stop, 500)
-            if k > 0:
-                body = body[:k]
-        print(f"\n### {key} | {x['org']} | {x['title']}\nUNjobnet: {x['url']}\nОфициальная: {official or 'не определена'}")
-        print("Шапка: " + head[:600])
-        for s in snippets(body, pats, width=args.width, limit=args.limit):
-            print("- " + s)
+        head, body = get_page(x)
+        print_details(x, head, body, args.width, args.limit)
 
 
 def main():
@@ -224,6 +258,9 @@ def main():
     c.add_argument("--max-pages", type=int, default=40)
     c.add_argument("--extra", action="store_true", help="добавить МККК, IFRC, NRC")
     c.add_argument("--home", default="", help="регулярное выражение страны/городов проживания: местные позиции там не отсекаются")
+    c.add_argument("--auto", type=int, default=0, help="оценить кандидатов по профилю и сразу показать выдержки N лучших")
+    c.add_argument("--deep", type=int, default=5, help="с --auto: сколько ещё вакансий организаций дня показать подробно")
+    c.add_argument("--weekday", type=int, default=0, help="день недели по Подгорице, 1=пн … 5=пт (для организаций дня)")
     c.set_defaults(func=collect)
     d = sub.add_parser("describe")
     d.add_argument("keys", nargs="+")

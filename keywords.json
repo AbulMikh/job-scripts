@@ -1,0 +1,249 @@
+{
+  "_about": "Веса для оценки вакансий (jobscore.py). Только общие термины ролей и навыков, без личных данных. Шаблоны — регулярные выражения в нижнем регистре.",
+  "title": [
+    [
+      "workforce|expert network|contributor (ops|operations|community)|crowd",
+      6,
+      "workforce/эксперты"
+    ],
+    [
+      "human data|data operations|annotation|labell?ing|data quality|ai (training|tutor) (ops|operations|program)|ai data (projects?|operations)",
+      6,
+      "human data ops"
+    ],
+    [
+      "program(me)? manager|project manager|delivery (manager|lead)|program(me)? (lead|officer|coordinator)|project (lead|officer|coordinator)|project management|programme management|program management|change management",
+      5,
+      "program/project"
+    ],
+    [
+      "operations (manager|lead|specialist|coordinator)|\\bops (manager|lead)|ai operations",
+      5,
+      "operations"
+    ],
+    [
+      "community (manager|lead|operations)|volunteer (operations|management|coordinator)",
+      4,
+      "community"
+    ],
+    [
+      "knowledge management|information management|knowledge (manager|base|operations)|content operations|managing editor",
+      4,
+      "knowledge/content ops"
+    ],
+    [
+      "process (improvement|excellence)|operational excellence|automation|ai (enablement|adoption|workflow)|digital transformation",
+      4,
+      "процессы/автоматизация"
+    ],
+    [
+      "quality (lead|manager|program)|calibration|evaluation (program|operations)",
+      4,
+      "качество"
+    ],
+    [
+      "coordinator|specialist|analyst|officer",
+      1,
+      "уровень middle"
+    ],
+    [
+      "reporting|monitoring|\\bm&e\\b|\\bmel\\b|planning|pmo|portfolio",
+      3,
+      "отчётность/мониторинг"
+    ],
+    [
+      "learning|capacity building|training|onboarding|enablement",
+      3,
+      "обучение/онбординг"
+    ],
+    [
+      "partnership|stakeholder|liaison|engagement",
+      2,
+      "партнёрства"
+    ],
+    [
+      "counter.?terror|violent extremism|\\bpve\\b|\\bcve\\b",
+      4,
+      "борьба с терроризмом"
+    ],
+    [
+      "emergency|preparedness|crisis|humanitarian",
+      2,
+      "EPR/гуманитарное"
+    ],
+    [
+      "chief of staff|strategic projects?",
+      3,
+      "стратегические проекты"
+    ]
+  ],
+  "text": [
+    [
+      "distributed (team|workforce)|global(ly)? distributed|remote team",
+      2,
+      "распределённые команды"
+    ],
+    [
+      "vendor|bpo|outsourc|third.party provider",
+      2,
+      "вендоры/BPO"
+    ],
+    [
+      "onboarding|calibration|sourcing (experts|contributors)",
+      2,
+      "онбординг/калибровка"
+    ],
+    [
+      "expert (network|pool|community)|contributors?|annotators?|raters?|taskers?|freelancers?",
+      1,
+      "эксперты/исполнители"
+    ],
+    [
+      "\\bllms?\\b|large language model|rlhf|post.training|model evaluation|evals?\\b|ai safety|frontier",
+      2,
+      "LLM/AI-данные"
+    ],
+    [
+      "dashboards?|\\bsql\\b|databricks|tableau|looker|metrics|kpis?",
+      1,
+      "дашборды/метрики"
+    ],
+    [
+      "reporting|status reports?|weekly reports?|progress reports?",
+      1,
+      "отчётность"
+    ],
+    [
+      "stakeholders?|cross.functional|client(s)? (facing|management)",
+      1,
+      "стейкхолдеры"
+    ],
+    [
+      "budgets?|incentive|payments?|rate (card|matrix)",
+      1,
+      "бюджеты/выплаты"
+    ],
+    [
+      "risk (management|mitigation)|escalation",
+      1,
+      "риски/эскалации"
+    ],
+    [
+      "process improvement|streamlin|automat|workflow|apps script|no.code|zapier",
+      2,
+      "процессы/автоматизация"
+    ],
+    [
+      "knowledge base|documentation|playbooks?|guidelines|sops?\\b",
+      1,
+      "база знаний/документация"
+    ],
+    [
+      "editorial|content (strategy|operations|quality)|copywrit|localization",
+      1,
+      "контент"
+    ],
+    [
+      "community|engagement|mentor",
+      1,
+      "комьюнити"
+    ],
+    [
+      "quality assurance|\\bqa\\b|quality control|accuracy",
+      1,
+      "качество"
+    ],
+    [
+      "jira|confluence|asana|notion|airtable",
+      1,
+      "инструменты PM"
+    ],
+    [
+      "middle east|mena|arabic|levant|north africa",
+      2,
+      "MENA"
+    ],
+    [
+      "russian|french",
+      1,
+      "языки профиля"
+    ],
+    [
+      "counter.?terror|violent extremism|\\bpve\\b|\\bcve\\b",
+      2,
+      "борьба с терроризмом"
+    ],
+    [
+      "monitoring and evaluation|results.based|logframe|work plans?",
+      1,
+      "мониторинг/планы"
+    ]
+  ],
+  "penalty": [
+    [
+      "(fluent|fluency|native|proficien\\w*|business.level|c1|c2)[^.\\n]{0,40}(german|spanish|italian|dutch|portuguese|japanese|korean|mandarin|chinese|polish|turkish|hebrew)",
+      -4,
+      "обязателен чужой язык"
+    ],
+    [
+      "(german|spanish|italian|dutch|portuguese|japanese|korean|mandarin|polish|turkish)[^.\\n]{0,30}(required|mandatory|essential|is a must)",
+      -4,
+      "обязателен чужой язык"
+    ],
+    [
+      "(fluent|fluency|native|c1|c2|excellent)[^.\\n]{0,30}french|french[^.\\n]{0,30}(required|mandatory|essential)",
+      -2,
+      "нужен французский выше B1"
+    ],
+    [
+      "(fluent|fluency|native|c1|c2|excellent)[^.\\n]{0,30}arabic|arabic[^.\\n]{0,30}(required|mandatory|essential)",
+      -2,
+      "нужен арабский выше A2"
+    ],
+    [
+      "(8|9|10|12|15)\\+? ?(years|yrs)",
+      -2,
+      "нужно 8+ лет"
+    ],
+    [
+      "(software engineering|computer science degree|write production code|python developer|coding experience required)",
+      -2,
+      "инженерная роль"
+    ],
+    [
+      "(must|need to) (be )?(based|located|reside) in (the )?(us|usa|united states|uk|united kingdom|canada|india)|authori[sz]ed to work in the (us|united states|uk)",
+      -2,
+      "только US/UK/др."
+    ],
+    [
+      "(quota|pipeline generation|cold calling|closing deals)",
+      -3,
+      "продажи"
+    ]
+  ],
+  "senior_title": "\\bsenior\\b|\\bsr\\.?\\b|\\bstaff\\b|principal|\\blead\\b|head of",
+  "senior_penalty": -3,
+  "senior_strong_min": 10,
+  "title_penalty": [
+    [
+      "3pl|logistic|warehous|supply chain|procurement|facilities|real estate|hardware|data ?cent(er|re)|gpu|kubernetes|network|infrastructure|cyber|security engineer|corporate security|telecom|technician|radio|spectrum",
+      -8,
+      "чужая предметная область"
+    ],
+    [
+      "billing|equity|tax|payroll|accounting|treasury|finance systems|financial|credit|lending|aml|kyc|sanctions|market abuse|privacy",
+      -5,
+      "финансы/комплаенс"
+    ],
+    [
+      "technical (program|project) manager|\\btpm\\b|member of technical staff",
+      -3,
+      "инженерный PM"
+    ],
+    [
+      "brand|growth|marketing|partnerships? (manager|lead).*(sales|commercial)|commercial",
+      -3,
+      "маркетинг/коммерция"
+    ]
+  ]
+}
