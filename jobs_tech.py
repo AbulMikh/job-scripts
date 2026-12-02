@@ -268,7 +268,7 @@ LOADERS = {GH: load_gh, ASHBY: load_ashby, LEVER: load_lever, SR: load_sr, "come
 # ---------- команды ----------
 
 def collect(args):
-    keys, have_hist = load_history(args.history)
+    keys, have_hist = load_history(args.history, args.history_sheet)
     sources = list(DAILY) + ROTATION.get(args.weekday, [])
     coverage, cands = [], []
     for company, kind, slug, group in sources:
@@ -421,6 +421,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
     c.add_argument("--history", help="текстовый файл с историей (ссылки и ID показанных вакансий)")
+    c.add_argument("--history-sheet", action="append", default=[], help="ID Google-таблицы, открытой по ссылке: история читается из листа «Все вакансии» (можно несколько)")
     c.add_argument("--weekday", type=int, default=0, help="день недели по Подгорице, 1=пн … 5=пт")
     c.add_argument("--max-age", type=int, default=45, help="отбросить вакансии старше N дней")
     c.add_argument("--reloc", action="store_true", help="оставлять офис/гибрид в Европе, Сев. Америке и Японии для сильных совпадений (релокация)")

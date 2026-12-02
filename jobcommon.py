@@ -79,16 +79,40 @@ def norm_title(s):
 
 # ---------- история (что уже показывали) ----------
 
-def load_history(path):
-    """Читает любой текстовый дамп истории (ссылки, ID, названия) и возвращает множества ключей.
+SHEET_TAB = "Все вакансии"
+
+
+def fetch_sheet_text(sheet_id, tab=SHEET_TAB):
+    """Лист Google-таблицы, открытой на просмотр по ссылке, как CSV-текст (None, если недоступен)."""
+    from urllib.parse import quote
+    code, body = fetch(f"https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq?tqx=out:csv&sheet={quote(tab)}")
+    if code != 200 or not body or body.lstrip().startswith("<"):
+        return None
+    return body
+
+
+def load_history(path, sheets=None):
+    """Читает историю: текстовый файл (ссылки, ID, названия) и/или листы Google-таблиц по ID.
 
     Ключи: нормализованные URL без параметров, все числовые ID длиной от 4 знаков, UUID.
+    Печатает в stderr, откуда и сколько строк истории загружено.
     """
     keys = set()
-    if not path or not os.path.exists(path):
+    parts = []
+    if path and os.path.exists(path):
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            parts.append(f.read())
+    for sid in sheets or []:
+        body = fetch_sheet_text(sid)
+        if body is None:
+            print(f"История: таблица {sid[:6]}… недоступна (открыта ли она по ссылке?)", file=sys.stderr)
+            continue
+        rows = len(body.strip().splitlines()) - 1
+        print(f"История: таблица {sid[:6]}… — {rows} строк", file=sys.stderr)
+        parts.append(body)
+    if not parts:
         return keys, False
-    with open(path, encoding="utf-8", errors="ignore") as f:
-        text = f.read()
+    text = "\n".join(parts)
     for u in re.findall(r"https?://[^\s\"'\],]+", text):
         keys.add(canon_url(u))
     for n in re.findall(r"(?<![\d.])\d{4,}(?![\d.])", text):

@@ -314,7 +314,7 @@ def load_remoteok():
 # ---------- команды ----------
 
 def collect(args):
-    keys, have_hist = load_history(args.history)
+    keys, have_hist = load_history(args.history, args.history_sheet)
     known_leads = set()
     if args.leads_history and os.path.exists(args.leads_history):
         with open(args.leads_history, encoding="utf-8", errors="ignore") as f:
@@ -445,6 +445,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
     c.add_argument("--history")
+    c.add_argument("--history-sheet", action="append", default=[], help="ID Google-таблицы, открытой по ссылке: история читается из листа «Все вакансии» (можно несколько)")
     c.add_argument("--leads-history", help="файл с названиями компаний, уже показанных как лиды (по одному в строке)")
     c.add_argument("--home", default="", help="регулярное выражение страны/города проживания (офис там не отсекается)")
     c.add_argument("--max-age", type=int, default=30)

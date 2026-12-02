@@ -113,7 +113,7 @@ def closes_days(s):
 
 
 def collect(args):
-    keys, have_hist = load_history(args.history)
+    keys, have_hist = load_history(args.history, args.history_sheet)
     home = re.compile(args.home, re.I) if args.home else None  # страна проживания: местные позиции там не отсекаются
     orgs = ORGS + (EXTRA_ORGS if args.extra else [])
     coverage, cands = [], {}
@@ -255,6 +255,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
     c.add_argument("--history", help="текстовый файл с историей (ссылки и ID показанных вакансий)")
+    c.add_argument("--history-sheet", action="append", default=[], help="ID Google-таблицы, открытой по ссылке: история читается из листа «Все вакансии» (можно несколько)")
     c.add_argument("--max-pages", type=int, default=40)
     c.add_argument("--extra", action="store_true", help="добавить МККК, IFRC, NRC")
     c.add_argument("--home", default="", help="регулярное выражение страны/городов проживания: местные позиции там не отсекаются")
