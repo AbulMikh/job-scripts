@@ -82,8 +82,8 @@ def history_set(path):
     urls, n = set(), 0
     with open(path, encoding="utf-8", errors="ignore") as f:
         for line in f:
-            for tok in re.findall(r"https?://\S+|cc-changelog:[\d.]+", line):
-                urls.add(tok if tok.startswith("cc-") else norm_url(tok.rstrip(").,;")))
+            for tok in re.findall(r"https?://\S+|[a-z]+-changelog:[\w.\-]+", line):
+                urls.add(tok if "-changelog:" in tok and not tok.startswith("http") else norm_url(tok.rstrip(").,;")))
                 n += 1
     return urls, n
 
@@ -224,6 +224,30 @@ def items_changelog(src, hist):
     return 200, out
 
 
+def items_gh_releases(src, hist):
+    """Релизы GitHub из ленты releases.atom (например, OpenAI Codex). Ключ — <prefix>-changelog:<тег>."""
+    code, items = items_rss(src)
+    if code != 200:
+        return code, []
+    prefix = src.get("key_prefix", "gh") + "-changelog:"
+    shown = {h for h in hist if h.startswith(prefix)}
+    skip = re.compile(src["skip_re"], re.I) if src.get("skip_re") else None
+    out = []
+    for it in items:  # лента идёт от новых к старым
+        m = re.search(r"/releases/tag/([^/?#]+)", it["url"])
+        tag = m.group(1) if m else (it["title"] or "").strip()
+        if not tag or (skip and (skip.search(tag) or skip.search(it["title"] or ""))):
+            continue
+        key = prefix + tag
+        if key in shown:
+            break
+        out.append({"title": f"{src.get('label', src['name'])} {tag}: что нового", "url": key, "date": NOW,
+                    "text": ("Ссылка: " + it["url"] + " | " + it["text"])[:3500], "version": tag})
+        if not shown or len(out) >= src.get("max_new", 3):  # первый запуск — только последний релиз
+            break
+    return 200, out
+
+
 # ---------- оценка ----------
 
 def score(item, src, kw):
@@ -271,6 +295,8 @@ def collect(args):
                 code, items = items_arxiv(src)
             elif t == "changelog":
                 code, items = items_changelog(src, hist)
+            elif t == "gh_releases":
+                code, items = items_gh_releases(src, hist)
             else:
                 code, items = 0, []
         except Exception as e:  # источник не должен ронять весь сбор
@@ -281,7 +307,7 @@ def collect(args):
             continue
         fresh = [i for i in items if i["date"] and i["date"] >= since]
         undated = sum(1 for i in items if not i["date"])
-        new = [i for i in fresh if (i["url"] if i["url"].startswith("cc-") else norm_url(i["url"])) not in hist]
+        new = [i for i in fresh if (i["url"] if "-changelog:" in i["url"] and not i["url"].startswith("http") else norm_url(i["url"])) not in hist]
         passed = 0
         for i in new:
             sc, core, hits = score(i, src, kw)
