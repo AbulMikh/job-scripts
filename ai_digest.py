@@ -269,6 +269,26 @@ def score(item, src, kw):
     return round(s, 1), core, hits[:6]
 
 
+def balance_langs(cands, top, share):
+    """Берёт лучших по баллу, но не больше share от списка на одном языке, пока есть кандидаты на другом."""
+    cap = max(1, int(top * share))
+    out, count = [], {}
+    rest = []
+    for c in cands:
+        lang = c.get("lang") or "?"
+        if count.get(lang, 0) < cap and len(out) < top:
+            out.append(c)
+            count[lang] = count.get(lang, 0) + 1
+        else:
+            rest.append(c)
+    for c in rest:  # если другого языка не хватило — добираем по баллу
+        if len(out) >= top:
+            break
+        out.append(c)
+    out.sort(key=lambda c: (-c["score"], c["title"]))
+    return out
+
+
 # ---------- команды ----------
 
 def collect(args):
@@ -321,16 +341,21 @@ def collect(args):
         cover.append((src["name"], len(items), len(fresh), len(new), passed, note))
 
     cands.sort(key=lambda c: (-c["score"], c["title"]))
-    cands = cands[: args.top]
+    pool = len(cands)
+    cands = balance_langs(cands, args.top, args.max_lang_share)
     for n, c in enumerate(cands, 1):
         c["key"] = f"D{n}"
     with open(CACHE, "w", encoding="utf-8") as f:
         json.dump(cands, f, ensure_ascii=False)
 
     print(f"ОКНО: последние {hours} ч (с {since.strftime('%d.%m.%Y %H:%M')} UTC). История: {nhist} ссылок.")
-    print(f"\nКАНДИДАТЫ ({len(cands)}): ключ | балл | источник | дата | название | темы | ссылка")
+    langs = {}
     for c in cands:
-        print(f"{c['key']} | {c['score']} | {c['src']} | {c['date']} | {c['title'][:110]} | {', '.join(c['hits'])} | {c['url']}")
+        langs[c.get("lang") or "?"] = langs.get(c.get("lang") or "?", 0) + 1
+    print(f"\nКАНДИДАТЫ ({len(cands)} из {pool}; по языкам: " + ", ".join(f"{k} {v}" for k, v in sorted(langs.items()))
+          + f"; не больше {int(args.max_lang_share * 100)}% на одном языке, если хватает другого): ключ | балл | язык | источник | дата | название | темы | ссылка")
+    for c in cands:
+        print(f"{c['key']} | {c['score']} | {c.get('lang') or '?'} | {c['src']} | {c['date']} | {c['title'][:110]} | {', '.join(c['hits'])} | {c['url']}")
     print("\nКРАТКО (первые 500 знаков):")
     for c in cands[: args.brief]:
         print(f"[{c['key']}] {c['text'][:500]}")
@@ -378,6 +403,7 @@ def main():
     c.add_argument("--top", type=int, default=25)
     c.add_argument("--brief", type=int, default=12, help="для скольких лучших печатать первые 500 знаков")
     c.add_argument("--min-score", type=float, default=5.0, help="порог для источников с filter=true")
+    c.add_argument("--max-lang-share", type=float, default=0.6, help="наибольшая доля одного языка в списке кандидатов")
     d = sub.add_parser("describe")
     d.add_argument("keys", nargs="+")
     d.add_argument("--chars", type=int, default=3500)
