@@ -248,6 +248,49 @@ def items_gh_releases(src, hist):
     return 200, out
 
 
+MONTHS = {m: i for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July", "August",
+                                         "September", "October", "November", "December"], 1)}
+
+
+def items_oa_changelog(src, hist):
+    """Журнал изменений OpenAI (developers.openai.com/changelog): одна запись на дату, ключ oa-changelog:<ГГГГ-ММ-ДД>."""
+    code, text = fetch(src["url"], out=os.path.join(WORK, "_oa_changelog.html"))
+    if code != 200:
+        return code, []
+    body = re.sub(r"(?is)<script.*?</script>|<style.*?</style>", "", text)
+    lines = [ln.strip() for ln in html.unescape(re.sub(r"<[^>]+>", "\n", body)).split("\n") if ln.strip()]
+    year, days, cur = None, [], None
+    for ln in lines:
+        m = re.fullmatch(r"([A-Z][a-z]+),? (20\d\d)", ln)
+        if m and m.group(1) in MONTHS:
+            year = int(m.group(2))
+            continue
+        d = re.fullmatch(r"([A-Z][a-z]{2}) (\d{1,2})", ln)
+        if d and year and any(k.startswith(d.group(1)) for k in MONTHS):
+            mon = next(v for k, v in MONTHS.items() if k.startswith(d.group(1)))
+            day = f"{year}-{mon:02d}-{int(d.group(2)):02d}"
+            if cur and cur["day"] == day:
+                cur["parts"].append("||")
+            else:
+                cur = {"day": day, "parts": []}
+                days.append(cur)
+            continue
+        if cur is not None and len(" ".join(cur["parts"])) < 3500:
+            cur["parts"].append(ln)
+    shown = {h for h in hist if h.startswith("oa-changelog:")}
+    out = []
+    for dd in days:  # от новых к старым
+        key = "oa-changelog:" + dd["day"]
+        if key in shown:
+            break
+        txt = re.sub(r"\s+", " ", " ".join(dd["parts"])).replace(" || ", " | ")
+        out.append({"title": f"OpenAI changelog {dd['day']}: что нового", "url": key, "date": NOW,
+                    "text": ("Ссылка: " + src["url"] + " | " + txt)[:3500], "version": dd["day"]})
+        if not shown or len(out) >= src.get("max_new", 3):
+            break
+    return 200, out
+
+
 # ---------- оценка ----------
 
 def score(item, src, kw):
@@ -317,6 +360,8 @@ def collect(args):
                 code, items = items_changelog(src, hist)
             elif t == "gh_releases":
                 code, items = items_gh_releases(src, hist)
+            elif t == "oa_changelog":
+                code, items = items_oa_changelog(src, hist)
             else:
                 code, items = 0, []
         except Exception as e:  # источник не должен ронять весь сбор

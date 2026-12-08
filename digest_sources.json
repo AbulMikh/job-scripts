@@ -32,13 +32,10 @@
       "lang": "en"
     },
     {
-      "id": "oa-codex-changelog",
-      "name": "OpenAI Codex CHANGELOG",
-      "label": "OpenAI Codex",
-      "type": "gh_releases",
-      "url": "https://github.com/openai/codex/releases.atom",
-      "key_prefix": "oa",
-      "skip_re": "alpha|beta|rc|nightly|preview",
+      "id": "oa-changelog",
+      "name": "OpenAI Changelog",
+      "type": "oa_changelog",
+      "url": "https://developers.openai.com/changelog",
       "max_new": 3,
       "weight": 1.0,
       "filter": false,
