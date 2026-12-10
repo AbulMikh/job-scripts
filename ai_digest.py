@@ -284,7 +284,10 @@ def items_oa_changelog(src, hist):
         if key in shown:
             break
         txt = re.sub(r"\s+", " ", " ".join(dd["parts"])).replace(" || ", " | ")
-        out.append({"title": f"OpenAI changelog {dd['day']}: что нового", "url": key, "date": NOW,
+        # у записей есть только день: считаем их опубликованными в конце дня (UTC), чтобы окно свежести
+        # отсекало старые даты, которые рутина уже видела и не взяла (иначе они приходят каждый день)
+        day_end = datetime.strptime(dd["day"], "%Y-%m-%d").replace(hour=23, minute=59, tzinfo=timezone.utc)
+        out.append({"title": f"OpenAI changelog {dd['day']}: что нового", "url": key, "date": day_end,
                     "text": ("Ссылка: " + src["url"] + " | " + txt)[:3500], "version": dd["day"]})
         if not shown or len(out) >= src.get("max_new", 3):
             break
