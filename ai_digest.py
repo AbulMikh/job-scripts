@@ -141,6 +141,12 @@ def article_meta(url):
         if m and parse_date(m.group(1)):
             date = parse_date(m.group(1))
             break
+    if date is None:  # страницы без метаданных (например, блог developers.openai.com): видимая дата «Nov 24, 2026»
+        m = re.search(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2}), (20\d\d)\b", text)
+        if m:
+            mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].index(m.group(1)) + 1
+            # известен только день: считаем публикацию концом дня (UTC), как у журнала изменений OpenAI
+            date = datetime(int(m.group(3)), mon, int(m.group(2)), 23, 59, tzinfo=timezone.utc)
     t = re.search(r'<meta property="og:title" content="([^"]*)"', text) or re.search(r"<title>(.*?)</title>", text, re.S)
     d = re.search(r'<meta (?:name|property)="(?:og:)?description" content="([^"]*)"', text)
     return date, html.unescape(t.group(1)).strip() if t else "", html.unescape(d.group(1)) if d else ""
@@ -379,7 +385,7 @@ def collect(args):
         passed = 0
         for i in new:
             sc, core, hits = score(i, src, kw)
-            if src.get("filter", True) and sc < args.min_score:
+            if src.get("filter", True) and sc < src.get("min_score", args.min_score):
                 continue
             passed += 1
             cands.append({"src": src["name"], "lang": src.get("lang"), "title": i["title"], "url": i["url"],
