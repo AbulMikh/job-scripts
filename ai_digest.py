@@ -122,6 +122,9 @@ def items_rss(src):
                 date = parse_date(f[k].text)
                 if date:
                     break
+        cats = {(c.text or c.get("term", "")).strip().lower() for c in el if c.tag.split("}")[-1] == "category"}
+        if cats & {s.lower() for s in src.get("skip_categories", [])}:
+            continue  # рубрики, которые дайджесту не нужны (например, корпоративные новости)
         body = ""
         for k in ("encoded", "content", "description", "summary"):
             if k in f and (f[k].text or "").strip():
